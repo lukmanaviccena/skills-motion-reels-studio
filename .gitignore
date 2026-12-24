@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.mp4
+*.wav
+*.m4a
+*.mp3
+*.srt
+*.qa.json
+*.sheet.jpg
+.venv/
+work/
+exports/
