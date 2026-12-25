@@ -9,7 +9,7 @@ import time
 from fractions import Fraction
 from pathlib import Path
 
-from guard import preflight, require, resources
+from guard import require, resources
 
 
 def stamp(t):
@@ -67,6 +67,7 @@ def verify(path, size, fps, frames, audio):
     v = streams[0]
     require((v['width'], v['height']) == size and v['codec_name'] == 'h264' and v['pix_fmt'] == 'yuv420p'
             and int(v['nb_frames']) == frames and Fraction(v['avg_frame_rate']) == fps
+            and abs(float(v['duration']) * fps - frames) <= .001 and abs(float(v['start_time'])) <= 1/fps
             and all(v.get(k) == 'bt709' for k in ('color_space', 'color_transfer', 'color_primaries')), 'Metadata video tidak sesuai')
     drift = None
     if audio:
@@ -114,7 +115,7 @@ def main():
         targets.insert(0, out.with_suffix('.sheet.jpg'))
     require(not any(os.path.lexists(x) for x in targets), 'Gunakan nama keluaran baru')
     out.parent.mkdir(parents=True, exist_ok=True)
-    low = preflight(out.parent, 512 if still else 1024)
+    low = resources()
     data = json.loads(args.timeline.read_text(encoding='utf-8-sig'))
     cues, starts, anchors = timeline(data, args.audio, fps)
     dur = starts[-1]
@@ -162,9 +163,9 @@ def main():
             for n in range(frames):
                 if time.monotonic() >= next_check:
                     next_check = time.monotonic() + 1
-                    current = resources(out.parent)
+                    current = resources()
                     if current is not None:
-                        low = min(low, current)
+                        low = min(low, current) if low is not None else current
                 image = frame(n/fps)
                 if args.sheet and n in samples:
                     thumb = image.resize((216, 384), visual.Image.Resampling.LANCZOS)
@@ -172,7 +173,7 @@ def main():
                         if n == sample:
                             sheet.paste(thumb, (i%4*216, i//4*384))
                 proc.stdin.write(image.tobytes())
-        require(proc.returncode == 0, 'Encoding gagal')
+        require(proc.returncode == 0, f'Encoding gagal: FFmpeg exit {proc.returncode}')
         seconds = time.monotonic() - start
         qa = verify(path, size, fps, frames, args.audio)
         if args.sheet:

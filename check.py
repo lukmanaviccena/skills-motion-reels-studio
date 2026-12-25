@@ -12,12 +12,16 @@ root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root / 'scripts'))
 from render import timeline, stamp, onset
 from transcribe import group
+from unittest.mock import patch
+from guard import resources
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--render', action='store_true')
 args = parser.parse_args()
 assert not (root / 'SKILL.md').read_text(encoding='utf8').startswith('---')
 assert 'name: motion_reels_studio' in (root / 'skill.yaml').read_text(encoding='utf8').splitlines()
+with patch('guard.memory_sample', side_effect=PermissionError):
+    assert resources() is None
 assert stamp(3600.123) == '01:00:00,123'
 words = [SimpleNamespace(word=t, start=i/2, end=(i+1)/2) for i, t in enumerate('Coba fokus. Matikan notifikasi.'.split())]
 assert group(words, 2)['cues'] == [['Coba fokus.', [0, .5]], ['Matikan notifikasi.', [1, 1.5]]]

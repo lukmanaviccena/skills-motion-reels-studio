@@ -4,7 +4,7 @@ import math
 import os
 from pathlib import Path
 
-from guard import preflight, require
+from guard import require
 from render import probe, timeline
 
 
@@ -37,12 +37,20 @@ if __name__ == '__main__':
     model = Path(os.environ.get('P', Path.home() / 'workspace/production-video')) / 'models/faster-whisper-tiny'
     require(model.is_dir() and args.audio.is_file(), 'Periksa model Tiny CORE dan rekaman lokal')
     require(not os.path.lexists(args.output) and args.output.suffix == '.json', 'Pilih nama JSON baru')
-    preflight(args.output.parent, 1024)
     stream = next((s for s in probe(args.audio) if s['codec_type'] == 'audio'), None)
     require(stream and 'duration' in stream, 'VO tanpa durasi, gunakan WAV PCM')
+    import subprocess
+    import numpy as np
+
+    pcm = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-i', str(args.audio.resolve()),
+                          '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 's16le', 'pipe:1'],
+                         stdout=subprocess.PIPE, check=True).stdout
+    audio = np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768.0
+    if not audio.size or not audio.any():
+        raise SystemExit('Rekaman kosong atau senyap')
     from faster_whisper import WhisperModel
     whisper = WhisperModel(str(model), device='cpu', compute_type='int8', cpu_threads=1, num_workers=1, local_files_only=True)
-    segments, _ = whisper.transcribe(str(args.audio), language=args.lang, word_timestamps=True, beam_size=1)
+    segments, _ = whisper.transcribe(audio, language=args.lang, word_timestamps=True, beam_size=1)
     data = group((word for segment in segments for word in segment.words or []), float(stream['duration']))
     timeline(data, None, args.fps)
     with args.output.open('x', encoding='utf8') as f:

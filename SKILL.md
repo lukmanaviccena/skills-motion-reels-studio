@@ -32,13 +32,13 @@ cp "$S/assets/starter.py" scene.py
 cp "$S/assets/starter.json" timeline.json
 ```
 
-Gunakan minimum MemAvailable dan ruang cgroup. Still minimal 512 MiB, video dan Whisper 1024 MiB. Periksa ulang tiga kali per 30 detik jika kurang. Sisakan 5 GiB disk. Renderer memeriksa ulang saat mengirim frame. Hentikan job sendiri bila memori efektif di bawah 100 MiB atau swap aktif tersisa kurang dari 150 MiB. Pantau juga saat transkripsi dan QA. Jangan jalankan Whisper, encode dan browser berat bersamaan.
+Metrik VM opsional, hanya untuk laporan. Mulai tanpa ambang RAM, swap, CPU atau disk. Jangan menunggu atau menghentikan proses berdasarkan metrik tersebut. Jangan jalankan Whisper, encode dan browser berat bersamaan.
 
 ## 3. Naskah dan VO
 
 Simpan naskah asli dan rekaman di project. Tulis satu aksi utama per gagasan: masalah terlihat, objek bergerak, perubahan dapat dibandingkan, pertanyaan penutup. Sesuaikan panjang adegan dengan ucapan. Jangan mengubah pitch atau tempo suara agar sesuai contoh.
 
-Jika timestamp kata sudah diberikan, gunakan itu. Jika belum, salin rekaman yang diizinkan ke `assets/vo.wav` atau sesuaikan nama dan format sebenarnya. Jalankan dari root project dengan variabel tahap 2. Model Tiny lokal wajib untuk langkah ini saja.
+Jika timestamp kata sudah diberikan, gunakan itu. Jika belum, salin rekaman yang diizinkan ke `assets/vo.wav` atau sesuaikan nama dan format sebenarnya. Jalankan dari root project dengan variabel tahap 2. FFmpeg membaca stream audio pertama sebagai PCM mono 16 kHz untuk Whisper, bukan untuk ekspor. Pertahankan master asli. Model Tiny lokal wajib untuk langkah ini saja.
 
 ```bash
 "$PY" -B "$S/scripts/transcribe.py" assets/vo.wav timeline-vo.json --lang id
